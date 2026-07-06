@@ -14,6 +14,7 @@ import {
   ExternalLinkIcon,
   FileTextIcon,
   HistoryIcon,
+  LayoutDashboardIcon,
   LayoutTemplateIcon,
   LoaderCircleIcon,
   LogOutIcon,
@@ -37,9 +38,11 @@ import { ProjectCharterForm, ProjectCharterReviewDocument, userTemplatesKey, typ
 import { Badge } from "@/components/ui/badge"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { AgentPlan, type AgentPlanStatus, type AgentPlanTask } from "@/components/ui/agent-plan"
 import { MultimodalAIChatInput, type ChatAttachment, type ChatMessage } from "@/components/ui/multimodal-ai-chat-input"
+import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar"
 import { Field, FieldLabel } from "@/components/ui/field"
 import {
   AlertDialog,
@@ -125,9 +128,27 @@ function useOutsideDismiss<T extends HTMLElement>(open: boolean, onDismiss: () =
 
 type WorkspaceTab = "ai" | "manual"
 type CreateProjectFormValues = {
+  projectId: string
   projectName: string
+  projectType: string
   projectDescription: string
+  businessUnit: string
+  sponsor: string
+  projectManager: string
+  businessAnalyst: string
+  startDate: string
   deadline: string
+  priority: string
+  complexity: string
+  methodology: string
+  governanceCadence: string
+  riskLevel: string
+  budgetEstimate: string
+  budgetSource: string
+  highLevelScope: string
+  successCriteria: string
+  assumptions: string
+  constraints: string
   invitePeople: string
   sourceFiles: File[]
   aiExtraction: boolean
@@ -301,7 +322,8 @@ function templateProgress(projectName: string, template: TemplateDocument, sourc
   return 0
 }
 
-function projectProgress(project: Pick<ProjectRow, "name" | "status" | "documents" | "sourceFiles">) {
+function projectProgress(project: Pick<ProjectRow, "name" | "status" | "documents" | "sourceFiles" | "progress">) {
+  if ("progress" in project && typeof project.progress === "number") return clampProgress(project.progress)
   if (project.status === "Completed") return 100
   const templateAverage = generatedDocuments.reduce((total, template) => total + templateProgress(project.name, template, project.sourceFiles), 0) / generatedDocuments.length
   const documentSignal = (project.documents / generatedDocuments.length) * 20
@@ -347,9 +369,27 @@ function cleanDocumentName(fileName: string) {
 }
 
 const defaultCreateProjectForm: CreateProjectFormValues = {
+  projectId: "",
   projectName: "",
+  projectType: "Transformation",
   projectDescription: "",
+  businessUnit: "",
+  sponsor: "",
+  projectManager: "Project Manager",
+  businessAnalyst: "",
+  startDate: "",
   deadline: "",
+  priority: "Medium",
+  complexity: "Medium",
+  methodology: "Hybrid",
+  governanceCadence: "Weekly",
+  riskLevel: "Medium",
+  budgetEstimate: "",
+  budgetSource: "",
+  highLevelScope: "",
+  successCriteria: "",
+  assumptions: "",
+  constraints: "",
   invitePeople: "",
   sourceFiles: [],
   aiExtraction: true,
@@ -357,6 +397,10 @@ const defaultCreateProjectForm: CreateProjectFormValues = {
   autoPublish: false,
   allowCollaboratorEdits: true,
   notifyCollaborators: true,
+}
+
+function splitIntakeList(value: string) {
+  return value.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean)
 }
 
 function initials(name: string) {
@@ -371,16 +415,20 @@ function projectCollaborators(name: string, source: string) {
   return ["Preet", "Sponsor", "Reviewer"]
 }
 
+function projectOwner(project: Pick<ProjectRow, "collaborators" | "source">) {
+  return project.collaborators[0] || (project.source.includes("draft") ? "Project Manager" : "Preet")
+}
+
 function CollaboratorStack({ names }: { names: string[] }) {
   return (
-    <div className="flex justify-end -space-x-2">
+    <AvatarGroup className="justify-end">
       {names.slice(0, 4).map((name) => (
-        <div key={name} title={name} className="flex size-8 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold text-primary">
-          {initials(name)}
-        </div>
+        <Avatar key={name} title={name}>
+          <AvatarFallback className="font-semibold text-primary">{initials(name)}</AvatarFallback>
+        </Avatar>
       ))}
-      {names.length > 4 ? <div className="flex size-8 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-semibold">+{names.length - 4}</div> : null}
-    </div>
+      {names.length > 4 ? <AvatarGroupCount>+{names.length - 4}</AvatarGroupCount> : null}
+    </AvatarGroup>
   )
 }
 
@@ -426,6 +474,25 @@ function CreateProjectPage({ onCreate, onCancel }: {
       <form id="create-project-form" onSubmit={submit} className="flex flex-col gap-4">
         <section className="rounded-lg border bg-background p-4">
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="new-project-id">Project ID</FieldLabel>
+              <Input id="new-project-id" value={form.projectId} onChange={(event) => update("projectId", event.target.value)} placeholder="PMO-2026-014" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-type">Project type</FieldLabel>
+              <Select value={form.projectType} onValueChange={(value) => update("projectType", value)}>
+                <SelectTrigger id="new-project-type"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Transformation">Transformation</SelectItem>
+                    <SelectItem value="Technology">Technology</SelectItem>
+                    <SelectItem value="Compliance">Compliance</SelectItem>
+                    <SelectItem value="Process improvement">Process improvement</SelectItem>
+                    <SelectItem value="Product launch">Product launch</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
             <Field className="sm:col-span-2">
               <FieldLabel htmlFor="new-project-name">Project name</FieldLabel>
               <Input id="new-project-name" value={form.projectName} onChange={(event) => update("projectName", event.target.value)} placeholder="Enter project name" required />
@@ -434,10 +501,136 @@ function CreateProjectPage({ onCreate, onCancel }: {
               <FieldLabel htmlFor="new-project-description">Project description</FieldLabel>
               <Textarea id="new-project-description" value={form.projectDescription} onChange={(event) => update("projectDescription", event.target.value)} placeholder="Describe the PMO intake, goals, and business context" rows={4} />
             </Field>
+          </div>
+        </section>
+
+        <section className="rounded-lg border bg-background">
+          <div className="border-b px-4 py-3">
+            <p className="flex items-center gap-2 text-sm font-medium"><FileTextIcon data-icon="inline-start" />Project intake details</p>
+          </div>
+          <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field>
+              <FieldLabel htmlFor="new-project-business-unit">Business unit</FieldLabel>
+              <Input id="new-project-business-unit" value={form.businessUnit} onChange={(event) => update("businessUnit", event.target.value)} placeholder="Operations, Finance, IT" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-sponsor">Executive sponsor</FieldLabel>
+              <Input id="new-project-sponsor" value={form.sponsor} onChange={(event) => update("sponsor", event.target.value)} placeholder="Sponsor name" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-manager">Project manager</FieldLabel>
+              <Input id="new-project-manager" value={form.projectManager} onChange={(event) => update("projectManager", event.target.value)} placeholder="Project manager" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-ba">Business analyst</FieldLabel>
+              <Input id="new-project-ba" value={form.businessAnalyst} onChange={(event) => update("businessAnalyst", event.target.value)} placeholder="Business analyst" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-start-date">Start date</FieldLabel>
+              <Input id="new-project-start-date" type="date" value={form.startDate} onChange={(event) => update("startDate", event.target.value)} />
+            </Field>
             <Field>
               <FieldLabel htmlFor="new-project-deadline">Deadline</FieldLabel>
               <Input id="new-project-deadline" type="date" value={form.deadline} onChange={(event) => update("deadline", event.target.value)} />
             </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-priority">Priority</FieldLabel>
+              <Select value={form.priority} onValueChange={(value) => update("priority", value)}>
+                <SelectTrigger id="new-project-priority"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Low">Low</SelectItem>
+                    <SelectItem value="Medium">Medium</SelectItem>
+                    <SelectItem value="High">High</SelectItem>
+                    <SelectItem value="Critical">Critical</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-complexity">Complexity</FieldLabel>
+              <Select value={form.complexity} onValueChange={(value) => update("complexity", value)}>
+                <SelectTrigger id="new-project-complexity"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Low">Low</SelectItem>
+                    <SelectItem value="Medium">Medium</SelectItem>
+                    <SelectItem value="High">High</SelectItem>
+                    <SelectItem value="Enterprise">Enterprise</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-risk-level">Risk level</FieldLabel>
+              <Select value={form.riskLevel} onValueChange={(value) => update("riskLevel", value)}>
+                <SelectTrigger id="new-project-risk-level"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Low">Low</SelectItem>
+                    <SelectItem value="Medium">Medium</SelectItem>
+                    <SelectItem value="High">High</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-methodology">Delivery method</FieldLabel>
+              <Select value={form.methodology} onValueChange={(value) => update("methodology", value)}>
+                <SelectTrigger id="new-project-methodology"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Agile">Agile</SelectItem>
+                    <SelectItem value="Waterfall">Waterfall</SelectItem>
+                    <SelectItem value="Hybrid">Hybrid</SelectItem>
+                    <SelectItem value="Lean">Lean</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-governance">Governance cadence</FieldLabel>
+              <Select value={form.governanceCadence} onValueChange={(value) => update("governanceCadence", value)}>
+                <SelectTrigger id="new-project-governance"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="Weekly">Weekly</SelectItem>
+                    <SelectItem value="Biweekly">Biweekly</SelectItem>
+                    <SelectItem value="Monthly">Monthly</SelectItem>
+                    <SelectItem value="Milestone based">Milestone based</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-budget">Budget estimate</FieldLabel>
+              <Input id="new-project-budget" value={form.budgetEstimate} onChange={(event) => update("budgetEstimate", event.target.value)} placeholder="$250K - $500K" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="new-project-budget-source">Budget source</FieldLabel>
+              <Input id="new-project-budget-source" value={form.budgetSource} onChange={(event) => update("budgetSource", event.target.value)} placeholder="Capex, Opex, department" />
+            </Field>
+            <Field className="lg:col-span-3">
+              <FieldLabel htmlFor="new-project-scope">High-level scope</FieldLabel>
+              <Textarea id="new-project-scope" value={form.highLevelScope} onChange={(event) => update("highLevelScope", event.target.value)} placeholder="List major in-scope outcomes, deliverables, systems, or teams" rows={3} />
+            </Field>
+            <Field className="lg:col-span-3">
+              <FieldLabel htmlFor="new-project-success">Success criteria</FieldLabel>
+              <Textarea id="new-project-success" value={form.successCriteria} onChange={(event) => update("successCriteria", event.target.value)} placeholder="One success criterion per line" rows={3} />
+            </Field>
+            <Field className="lg:col-span-3">
+              <FieldLabel htmlFor="new-project-assumptions">Assumptions</FieldLabel>
+              <Textarea id="new-project-assumptions" value={form.assumptions} onChange={(event) => update("assumptions", event.target.value)} placeholder="Known assumptions for planning, resourcing, dependencies, or approvals" rows={3} />
+            </Field>
+            <Field className="lg:col-span-3">
+              <FieldLabel htmlFor="new-project-constraints">Constraints</FieldLabel>
+              <Textarea id="new-project-constraints" value={form.constraints} onChange={(event) => update("constraints", event.target.value)} placeholder="One constraint per line, such as budget, date, compliance, vendor, or resource limits" rows={3} />
+            </Field>
+          </div>
+        </section>
+
+        <section className="rounded-lg border bg-background p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="new-project-invites">Invite people</FieldLabel>
               <Input id="new-project-invites" value={form.invitePeople} onChange={(event) => update("invitePeople", event.target.value)} placeholder="names or emails" />
@@ -1009,6 +1202,7 @@ function AppShell({ children, active, setActive, headerTitle, breadcrumbItems, o
     setInfoOpen(true)
   }
   const nav = [
+    { id: "overview", label: "Overview", icon: LayoutDashboardIcon },
     { id: "create-project", label: "Create project", icon: PlusIcon },
     { id: "projects", label: "Projects", icon: MicrosoftOpenFolderIcon },
     { id: "templates", label: "Templates", icon: LayoutTemplateIcon },
@@ -1135,7 +1329,7 @@ function AppShell({ children, active, setActive, headerTitle, breadcrumbItems, o
       </div>
       {!inTemplateWorkspace ? (
         <nav data-mobile-dock aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[var(--brand-blue-5)] pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-8px_24px_rgb(15_52_100/0.16)] lg:hidden">
-          <div className="grid h-16 grid-cols-3">
+          <div className="grid h-16 grid-cols-4">
             {nav.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -1950,34 +2144,191 @@ function ProjectDetailsPanel({ projectName, sourceFiles, draftKey }: { projectNa
   )
 }
 
-function ProjectTemplatesView({ projectName, sourceFiles, draftKey, onOpenTemplate }: {
+function openOfficeTemplate(template: TemplateDocument) {
+  const absoluteUrl = `${window.location.origin}/sample/${encodeURIComponent(template.fileName)}`
+  const extension = template.fileName.split(".").pop()?.toLowerCase()
+  const protocol = extension === "docx" ? "ms-word:ofe|u|" : extension === "xlsx" ? "ms-excel:ofe|u|" : extension === "pptx" ? "ms-powerpoint:ofe|u|" : extension === "vsdx" ? "ms-visio:ofe|u|" : ""
+  if (protocol) {
+    window.location.href = `${protocol}${absoluteUrl}`
+    toast.success("Opening desktop Office", { description: `${template.label} is being opened from the project template list.` })
+  } else {
+    window.open(absoluteUrl, "_blank", "noopener,noreferrer")
+  }
+}
+
+function ProjectProgressSheet({ open, onOpenChange, projectName, template, progress, collaborators }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  projectName: string
+  template: TemplateDocument | null
+  progress: number
+  collaborators: string[]
+}) {
+  const now = new Date()
+  const logs = [
+    { title: "Sponsor approval requested", actor: "Project Manager", detail: "Approval package routed for sponsor review.", time: dateTime.format(new Date(now.getTime() - 1000 * 60 * 35)) },
+    { title: "Requirements section completed", actor: "Business Analyst", detail: "Scope, assumptions, and stakeholder inputs marked complete.", time: dateTime.format(new Date(now.getTime() - 1000 * 60 * 90)) },
+    { title: "Source evidence reviewed", actor: "PMO AI", detail: "Uploaded source files checked against selected document templates.", time: dateTime.format(new Date(now.getTime() - 1000 * 60 * 150)) },
+  ]
+  const completedSections = [
+    { section: "Project basics", owner: "Project Manager", completedAt: dateTime.format(new Date(now.getTime() - 1000 * 60 * 220)) },
+    { section: "Stakeholders", owner: collaborators[0] || "Sponsor", completedAt: dateTime.format(new Date(now.getTime() - 1000 * 60 * 180)) },
+    { section: "Source files", owner: "PMO AI", completedAt: dateTime.format(new Date(now.getTime() - 1000 * 60 * 150)) },
+  ]
+  const history = collaborators.length ? collaborators.map((name, index) => ({
+    name,
+    action: index === 0 ? "Created project workspace" : index === 1 ? "Reviewed approval request" : "Updated project evidence",
+    time: dateTime.format(new Date(now.getTime() - 1000 * 60 * (45 + index * 28))),
+  })) : [{ name: "Project Manager", action: "Created project workspace", time: dateTime.format(now) }]
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="flex flex-col gap-0 sm:max-w-xl">
+        <SheetHeader>
+          <SheetTitle>{template ? `${template.label} progress` : "Progress details"}</SheetTitle>
+          <SheetDescription>{projectName} / {progress}% complete with approval, section, and collaborator history.</SheetDescription>
+        </SheetHeader>
+        <ScrollArea className="min-h-0 flex-1 px-4 pb-4">
+          <div className="flex flex-col gap-5">
+            <section>
+              <h3 className="text-sm font-semibold">Approval logs</h3>
+              <div className="mt-3 flex flex-col gap-3">
+                {logs.map((log) => (
+                  <div key={log.title} className="rounded-md border p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="font-medium">{log.title}</p>
+                      <span className="shrink-0 text-xs text-muted-foreground">{log.time}</span>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">{log.detail}</p>
+                    <p className="mt-2 text-xs">{log.actor}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <section>
+              <h3 className="text-sm font-semibold">Completed sections</h3>
+              <div className="mt-3 flex flex-col gap-2">
+                {completedSections.map((item) => (
+                  <div key={item.section} className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm">
+                    <span className="font-medium">{item.section}</span>
+                    <span className="text-right text-xs text-muted-foreground">{item.owner}<br />{item.completedAt}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <section>
+              <h3 className="text-sm font-semibold">Collaborator history</h3>
+              <div className="mt-3 flex flex-col gap-2">
+                {history.map((item) => (
+                  <div key={`${item.name}-${item.action}`} className="flex items-center gap-3 rounded-md border p-3">
+                    <Avatar><AvatarFallback>{initials(item.name)}</AvatarFallback></Avatar>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{item.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">{item.action}</p>
+                    </div>
+                    <span className="shrink-0 text-xs text-muted-foreground">{item.time}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </ScrollArea>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function ProjectTemplatesView({ projectName, sourceFiles }: {
   projectName: string
   sourceFiles: ProjectSourceFile[]
-  draftKey: string
-  onOpenTemplate: (template: TemplateDocument) => void
 }) {
-  const displayedSourceFiles: DisplaySourceFile[] = sourceFiles.length ? sourceFiles : referenceSourceFiles
+  const [uploadedSourceFiles, setUploadedSourceFiles] = useState<ProjectSourceFile[]>([])
+  const baseSourceFiles: DisplaySourceFile[] = sourceFiles.length ? sourceFiles : referenceSourceFiles
+  const displayedSourceFiles: DisplaySourceFile[] = [...baseSourceFiles, ...uploadedSourceFiles]
+  const [filesGenerated, setFilesGenerated] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [progressTemplate, setProgressTemplate] = useState<{ template: TemplateDocument; progress: number } | null>(null)
+  const [selectedTemplates, setSelectedTemplates] = useState<Set<string>>(() => new Set(generatedDocuments.map((template) => template.fileName)))
+  const [selectedSources, setSelectedSources] = useState<Set<string>>(() => new Set(baseSourceFiles.map((file) => file.name)))
+  const collaborators = projectCollaborators(projectName, "Project workspace")
+  const selectedSourceRows = displayedSourceFiles.filter((file) => selectedSources.has(file.name))
   const templateRows = useMemo(() => generatedDocuments.map((template) => ({
     template,
-    progress: templateProgress(projectName, template, sourceFiles),
-  })), [projectName, sourceFiles])
+    progress: templateProgress(projectName, template, selectedSourceRows),
+  })).filter(({ template }) => selectedTemplates.has(template.fileName)), [projectName, selectedSourceRows, selectedTemplates])
+
+  const toggleTemplate = (fileName: string, checked: boolean) => {
+    setSelectedTemplates((current) => {
+      const next = new Set(current)
+      if (checked) next.add(fileName)
+      else next.delete(fileName)
+      return next
+    })
+  }
+
+  const toggleSource = (fileName: string, checked: boolean) => {
+    setSelectedSources((current) => {
+      const next = new Set(current)
+      if (checked) next.add(fileName)
+      else next.delete(fileName)
+      return next
+    })
+  }
+
+  const addProjectSourceFiles = (files: FileList | null) => {
+    const incoming = Array.from(files || [])
+    if (!incoming.length) return
+    const uploadedAt = new Date().toISOString()
+    const nextFiles = incoming.map((file) => ({ name: file.name, size: file.size, uploadedAt }))
+    setUploadedSourceFiles((current) => {
+      const existing = new Set([...baseSourceFiles, ...current].map((file) => `${file.name}:${file.size}`))
+      return [...current, ...nextFiles.filter((file) => !existing.has(`${file.name}:${file.size}`))]
+    })
+    setSelectedSources((current) => {
+      const next = new Set(current)
+      nextFiles.forEach((file) => next.add(file.name))
+      return next
+    })
+    toast.success("Source files added", { description: `${incoming.length} file${incoming.length === 1 ? "" : "s"} selected for ${projectName}.` })
+  }
 
   return (
     <div data-project-templates className="h-[calc(100dvh-4rem)] min-h-0 bg-background">
-      <Tabs defaultValue="templates" className="flex h-full min-h-0 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-3 lg:px-6">
-          <TabsList>
-            <TabsTrigger value="templates" className="data-[state=active]:bg-[var(--brand-blue-3)] data-[state=active]:text-white">Templates</TabsTrigger>
-            <TabsTrigger value="source-files" className="data-[state=active]:bg-[var(--brand-blue-3)] data-[state=active]:text-white">Source files</TabsTrigger>
-          </TabsList>
+      {!filesGenerated ? (
+        <div className="flex h-full items-center justify-center p-6">
+          <div className="flex max-w-md flex-col items-center gap-4 text-center">
+            <div className="flex size-14 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <FileTextIcon />
+            </div>
+            <h2 className="text-2xl font-semibold">{projectName}</h2>
+            <Button type="button" size="lg" onClick={() => setFilesGenerated(true)}>
+              <FileTextIcon data-icon="inline-start" />
+              Generate files
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setSettingsOpen(true)}>
+              <Settings2Icon data-icon="inline-start" />
+              Project settings
+            </Button>
+          </div>
         </div>
-        <TabsContent value="templates" className="m-0 min-h-0 flex-1 overflow-auto p-4 lg:p-6">
-          <Table className="min-w-[46rem]">
+      ) : (
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-3 lg:px-6">
+            <div>
+              <h2 className="text-lg font-semibold">Generated templates</h2>
+              <p className="text-sm text-muted-foreground">{selectedTemplates.size} templates / {selectedSourceRows.length} source files selected</p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => setSettingsOpen(true)}>
+              <Settings2Icon data-icon="inline-start" />
+              Project settings
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">
+            <Table className="min-w-[40rem]">
             <TableHeader>
               <TableRow>
                 <TableHead>Template</TableHead>
                 <TableHead>Progress</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -1987,11 +2338,11 @@ function ProjectTemplatesView({ projectName, sourceFiles, draftKey, onOpenTempla
                   role="button"
                   tabIndex={0}
                   className="cursor-pointer hover:bg-muted/60"
-                  onClick={() => onOpenTemplate(template)}
+                  onClick={() => openOfficeTemplate(template)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault()
-                      onOpenTemplate(template)
+                      openOfficeTemplate(template)
                     }
                   }}
                 >
@@ -2002,60 +2353,75 @@ function ProjectTemplatesView({ projectName, sourceFiles, draftKey, onOpenTempla
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-3">
+                    <button type="button" onClick={(event) => { event.stopPropagation(); setProgressTemplate({ template, progress }) }} aria-label={`Open ${template.label} progress details`}>
                       <CircularProgress value={progress} label={`${template.label} progress`} size="sm" />
-                      <div className="min-w-32">
-                        <Progress value={progress} className="h-1.5" />
-                        <p className="mt-1 text-xs text-muted-foreground">{progress >= 100 ? "Complete" : progress > 0 ? "In progress" : "Not started"}</p>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end">
-                      <Button type="button" size="sm" onClick={(event) => { event.stopPropagation(); onOpenTemplate(template) }} className="bg-[var(--brand-blue-3)] text-white hover:bg-[var(--brand-blue-4)]">Open workspace</Button>
-                    </div>
+                    </button>
                   </TableCell>
                 </TableRow>
               ))}
+              {!templateRows.length ? <TableRow><TableCell colSpan={2} className="py-10 text-center text-muted-foreground">No templates selected. Use Project settings to choose default templates.</TableCell></TableRow> : null}
             </TableBody>
           </Table>
-        </TabsContent>
-        <TabsContent value="source-files" className="m-0 min-h-0 flex-1 overflow-hidden">
-          <div className="grid h-full min-h-0 grid-cols-1 xl:grid-cols-2">
-            <section className="flex min-h-0 flex-col border-b bg-background xl:border-r xl:border-b-0">
-              <div className="min-h-0 flex-1 overflow-auto">
-                <Table className="min-w-[32rem]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>File</TableHead>
-                      <TableHead>Size</TableHead>
-                      <TableHead>Uploaded</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {displayedSourceFiles.map((file) => (
-                      <TableRow key={`${file.name}-${file.uploadedAt}`}>
-                        <TableCell>
-                          <div className="flex min-w-0 items-center gap-3">
-                            <OfficeFileIcon fileName={file.name} />
-                            <div className="min-w-0">
-                              <p className="truncate font-medium">{file.name}</p>
-                              {file.reference ? <Badge variant="outline" className="mt-1">Reference</Badge> : null}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>{formatBytes(file.size) || "-"}</TableCell>
-                        <TableCell className="text-muted-foreground">{file.reference ? "Reference sample" : dateTime.format(new Date(file.uploadedAt))}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </section>
-            <ProjectDetailsPanel projectName={projectName} sourceFiles={sourceFiles} draftKey={draftKey} />
           </div>
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
+      <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <SheetContent className="flex flex-col gap-0 sm:max-w-xl">
+          <SheetHeader>
+            <SheetTitle>Project settings</SheetTitle>
+            <SheetDescription>Select the default templates and source files required for this project.</SheetDescription>
+          </SheetHeader>
+          <ScrollArea className="min-h-0 flex-1 px-4 pb-4">
+            <div className="flex flex-col gap-6">
+              <section>
+                <h3 className="text-sm font-semibold">Default templates</h3>
+                <div className="mt-3 flex flex-col gap-2">
+                  {generatedDocuments.map((template) => (
+                    <label key={template.fileName} className="flex items-center gap-3 rounded-md border p-3 text-sm">
+                      <Checkbox checked={selectedTemplates.has(template.fileName)} onCheckedChange={(checked) => toggleTemplate(template.fileName, checked === true)} />
+                      <OfficeFileIcon fileName={template.fileName} />
+                      <span className="min-w-0 flex-1 truncate">{template.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold">Source files</h3>
+                  <Button type="button" size="sm" variant="outline" asChild>
+                    <label htmlFor="project-settings-source-upload" className="cursor-pointer">
+                      <UploadIcon data-icon="inline-start" />
+                      Upload files
+                    </label>
+                  </Button>
+                  <Input
+                    id="project-settings-source-upload"
+                    className="sr-only"
+                    type="file"
+                    accept=".doc,.docx,.xls,.xlsx,.ppt,.pptx,.vsd,.vsdx,.pdf"
+                    multiple
+                    onChange={(event) => {
+                      addProjectSourceFiles(event.target.files)
+                      event.target.value = ""
+                    }}
+                  />
+                </div>
+                <div className="mt-3 flex flex-col gap-2">
+                  {displayedSourceFiles.map((file) => (
+                    <label key={`${file.name}-${file.uploadedAt}`} className="flex items-center gap-3 rounded-md border p-3 text-sm">
+                      <Checkbox checked={selectedSources.has(file.name)} onCheckedChange={(checked) => toggleSource(file.name, checked === true)} />
+                      <OfficeFileIcon fileName={file.name} />
+                      <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(file.size) || "Reference"}</span>
+                    </label>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </ScrollArea>
+        </SheetContent>
+      </Sheet>
+      <ProjectProgressSheet open={Boolean(progressTemplate)} onOpenChange={(open) => !open && setProgressTemplate(null)} projectName={projectName} template={progressTemplate?.template || null} progress={progressTemplate?.progress || 0} collaborators={collaborators} />
     </div>
   )
 }
@@ -2243,7 +2609,89 @@ type ProjectRow = {
   documents: number
   collaborators: string[]
   sourceFiles: ProjectSourceFile[]
+  progress?: number
 }
+
+const demoProjectRows: ProjectRow[] = [
+  {
+    id: "demo:customer-onboarding-modernization",
+    name: "Customer Onboarding Modernization",
+    source: "Demo PMO workspace",
+    status: "In progress",
+    updatedAt: "2026-07-05T14:20:00.000Z",
+    documents: 7,
+    progress: 82,
+    collaborators: ["Preet", "Priya Menon", "Asha Rao", "Nina Patel", "Sponsor"],
+    sourceFiles: [
+      { name: "Executive intake notes.docx", size: 186000, uploadedAt: "2026-07-03T09:30:00.000Z" },
+      { name: "Current onboarding metrics.xlsx", size: 248000, uploadedAt: "2026-07-03T09:34:00.000Z" },
+      { name: "Stakeholder interview summary.docx", size: 172000, uploadedAt: "2026-07-04T11:15:00.000Z" },
+    ],
+  },
+  {
+    id: "demo:finance-cloud-migration",
+    name: "Finance Cloud Migration",
+    source: "Demo PMO workspace",
+    status: "Completed",
+    updatedAt: "2026-07-04T17:45:00.000Z",
+    documents: 8,
+    progress: 100,
+    collaborators: ["Project Manager", "Ravi Shah", "Elena Morris", "Security Lead"],
+    sourceFiles: [
+      { name: "Migration business case.xlsx", size: 312000, uploadedAt: "2026-06-28T10:00:00.000Z" },
+      { name: "Application inventory.xlsx", size: 420000, uploadedAt: "2026-06-29T13:20:00.000Z" },
+      { name: "Architecture decision log.docx", size: 214000, uploadedAt: "2026-07-01T15:10:00.000Z" },
+      { name: "Cutover readiness deck.pptx", size: 598000, uploadedAt: "2026-07-04T16:12:00.000Z" },
+    ],
+  },
+  {
+    id: "demo:vendor-risk-remediation",
+    name: "Vendor Risk Remediation",
+    source: "Demo PMO workspace",
+    status: "In progress",
+    updatedAt: "2026-07-02T12:10:00.000Z",
+    documents: 5,
+    progress: 58,
+    collaborators: ["Preet", "Compliance Owner", "Business Analyst"],
+    sourceFiles: [
+      { name: "Vendor assessment export.xlsx", size: 276000, uploadedAt: "2026-07-01T08:40:00.000Z" },
+      { name: "Remediation scope notes.docx", size: 158000, uploadedAt: "2026-07-02T10:05:00.000Z" },
+    ],
+  },
+]
+
+const demoProjectRuns: Run[] = [
+  {
+    id: "demo-run-finance-cloud-migration",
+    projectName: "Finance Cloud Migration",
+    createdAt: "2026-07-04T17:45:00.000Z",
+    sourceProvider: "SharePoint",
+    sourceFiles: demoProjectRows[1].sourceFiles.map((file) => ({ name: file.name, size: file.size })),
+    outputs: [
+      { name: "102. Project Charter Template.docx", size: 226000, createdAt: "2026-07-04T17:45:00.000Z" },
+      { name: "103. 2025 CI PMO Project Kick-Off Deck.pptx", size: 612000, createdAt: "2026-07-04T17:42:00.000Z" },
+      { name: "106. RAID Log Template.xlsx", size: 184000, createdAt: "2026-07-04T17:38:00.000Z" },
+    ],
+    status: "completed",
+    published: [{ provider: "SharePoint", folderId: "demo-finance-cloud-migration", publishedAt: "2026-07-04T18:00:00.000Z" }],
+    ai: { provider: "Gemini", model: "gemini-demo" },
+  },
+  {
+    id: "demo-run-customer-onboarding",
+    projectName: "Customer Onboarding Modernization",
+    createdAt: "2026-07-05T14:20:00.000Z",
+    sourceProvider: "SharePoint",
+    sourceFiles: demoProjectRows[0].sourceFiles.map((file) => ({ name: file.name, size: file.size })),
+    outputs: [
+      { name: "100. Project Intake Data Checklist.docx", size: 198000, createdAt: "2026-07-05T14:20:00.000Z" },
+      { name: "101. Business Case.xlsx", size: 286000, createdAt: "2026-07-05T14:18:00.000Z" },
+      { name: "104. Stakeholder Register Template.xlsx", size: 164000, createdAt: "2026-07-05T14:15:00.000Z" },
+    ],
+    status: "completed",
+    published: [],
+    ai: { provider: "Gemini", model: "gemini-demo" },
+  },
+]
 
 function collectProjectRows(runs: Run[], settings: Settings) {
   const projects = new Map<string, ProjectRow>()
@@ -2285,7 +2733,223 @@ function collectProjectRows(runs: Run[], settings: Settings) {
     }
   })
 
+  demoProjectRows.forEach((project) => {
+    if (!projects.has(project.id)) projects.set(project.id, project)
+  })
+
   return Array.from(projects.values()).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+}
+
+function DashboardOverviewView({ projects, runs, onOpenProject, onCreateProject, onOpenDocuments }: {
+  projects: ProjectRow[]
+  runs: Run[]
+  onOpenProject: (project: ProjectRow) => void
+  onCreateProject: () => void
+  onOpenDocuments: () => void
+}) {
+  const carouselRef = useRef<HTMLDivElement | null>(null)
+  const analytics = useMemo(() => {
+    const totalProjects = projects.length
+    const completedProjects = projects.filter((project) => project.status === "Completed").length
+    const inProgressProjects = Math.max(0, totalProjects - completedProjects)
+    const totalDocuments = projects.reduce((total, project) => total + project.documents, 0)
+    const totalSourceFiles = projects.reduce((total, project) => total + project.sourceFiles.length, 0)
+    const uniqueCollaborators = new Set(projects.flatMap((project) => project.collaborators)).size
+    const averageProgress = totalProjects
+      ? clampProgress(projects.reduce((total, project) => total + projectProgress(project), 0) / totalProjects)
+      : 0
+    const generatedOutputs = runs.reduce((total, run) => total + run.outputs.length, 0)
+    const latestUpdate = projects[0]?.updatedAt
+
+    return {
+      totalProjects,
+      completedProjects,
+      inProgressProjects,
+      totalDocuments,
+      totalSourceFiles,
+      uniqueCollaborators,
+      averageProgress,
+      generatedOutputs,
+      latestUpdate,
+    }
+  }, [projects, runs])
+  const activityRuns = runs.length ? runs : demoProjectRuns
+  const recentOutputs = useMemo(() => activityRuns
+    .flatMap((run) => run.outputs.map((output) => ({
+      id: `${run.id}:${output.name}`,
+      projectName: run.projectName,
+      fileName: output.name,
+      title: documentTitle(output.name),
+      date: output.createdAt || run.createdAt,
+    })))
+    .sort((left, right) => right.date.localeCompare(left.date))
+    .slice(0, 5), [activityRuns])
+
+  const scrollCarousel = (direction: "previous" | "next") => {
+    const target = carouselRef.current
+    if (!target) return
+    const distance = Math.max(280, Math.floor(target.clientWidth * 0.82))
+    target.scrollBy({ left: direction === "next" ? distance : -distance, behavior: "smooth" })
+  }
+
+  const kpis = [
+    { label: "Total projects", value: analytics.totalProjects, detail: `${analytics.inProgressProjects} in progress`, icon: MicrosoftOpenFolderIcon },
+    { label: "Average progress", value: `${analytics.averageProgress}%`, detail: `${analytics.completedProjects} completed`, icon: CheckCircle2Icon },
+    { label: "Document cards", value: analytics.totalDocuments, detail: `${analytics.generatedOutputs} generated outputs`, icon: FileTextIcon },
+    { label: "Source files", value: analytics.totalSourceFiles, detail: `${analytics.uniqueCollaborators} collaborators`, icon: UsersIcon },
+  ]
+
+  return (
+    <div data-dashboard-overview className="flex flex-col gap-5">
+      <div className="flex justify-end">
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={onOpenDocuments}><FileTextIcon data-icon="inline-start" />Document Center</Button>
+          <Button type="button" onClick={onCreateProject}><PlusIcon data-icon="inline-start" />Create project</Button>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map(({ label, value, detail, icon: Icon }) => (
+          <Card key={label} size="sm">
+            <CardHeader>
+              <CardTitle>{label}</CardTitle>
+              <CardDescription>{detail}</CardDescription>
+              <CardAction>
+                <div className="flex size-9 items-center justify-center rounded-md bg-muted text-primary">
+                  <Icon />
+                </div>
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              <p className="text-3xl font-semibold tabular-nums">{value}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Project analytics carousel</CardTitle>
+            <CardDescription>Each active project card shows readiness, ownership, collaborators, documents, source files, and latest activity.</CardDescription>
+            <CardAction>
+              <div className="flex gap-1">
+                <Button type="button" size="icon-sm" variant="outline" onClick={() => scrollCarousel("previous")} aria-label="Previous project card"><ArrowLeftIcon /></Button>
+                <Button type="button" size="icon-sm" variant="outline" onClick={() => scrollCarousel("next")} aria-label="Next project card"><ChevronDownIcon className="-rotate-90" /></Button>
+              </div>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            {projects.length ? (
+              <div ref={carouselRef} className="flex snap-x gap-3 overflow-x-auto pb-2">
+                {projects.map((project) => {
+                  const progress = projectProgress(project)
+                  const owner = projectOwner(project)
+                  return (
+                    <button
+                      key={project.id}
+                      type="button"
+                      onClick={() => onOpenProject(project)}
+                      className="min-w-[18rem] snap-start rounded-lg border bg-background p-4 text-left transition-colors hover:bg-muted/40 sm:min-w-[22rem]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{project.name}</p>
+                          <p className="mt-1 truncate text-xs text-muted-foreground">Created by {owner}</p>
+                        </div>
+                        <Badge variant={project.status === "Completed" ? "secondary" : "outline"}>{project.status}</Badge>
+                      </div>
+                      <div className="mt-4">
+                        <CircularProgress value={progress} label={`${project.name} readiness`} />
+                      </div>
+                      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-md bg-muted/50 p-2">
+                          <p className="font-semibold tabular-nums">{project.documents}</p>
+                          <p className="text-[11px] text-muted-foreground">Documents</p>
+                        </div>
+                        <div className="rounded-md bg-muted/50 p-2">
+                          <p className="font-semibold tabular-nums">{project.sourceFiles.length}</p>
+                          <p className="text-[11px] text-muted-foreground">Sources</p>
+                        </div>
+                        <div className="rounded-md bg-muted/50 p-2">
+                          <p className="font-semibold tabular-nums">{project.collaborators.length}</p>
+                          <p className="text-[11px] text-muted-foreground">People</p>
+                        </div>
+                      </div>
+                      <div className="mt-4 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium">Collaborators</p>
+                          <p className="truncate text-xs text-muted-foreground">{project.collaborators.join(", ")}</p>
+                        </div>
+                        <CollaboratorStack names={project.collaborators} />
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-lg border border-dashed text-center">
+                <p className="font-medium">No active project cards yet</p>
+                <p className="max-w-sm text-sm text-muted-foreground">Create a project or generate a PMO package to populate portfolio analytics.</p>
+                <Button type="button" onClick={onCreateProject}><PlusIcon data-icon="inline-start" />Create project</Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col gap-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>Portfolio health</CardTitle>
+              <CardDescription>Current active-project mix.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div>
+                <div className="mb-2 flex items-center justify-between text-sm">
+                  <span>Completion rate</span>
+                  <span className="font-medium tabular-nums">{analytics.totalProjects ? clampProgress((analytics.completedProjects / analytics.totalProjects) * 100) : 0}%</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-md border p-3">
+                  <p className="text-2xl font-semibold tabular-nums">{analytics.inProgressProjects}</p>
+                  <p className="text-xs text-muted-foreground">In progress</p>
+                </div>
+                <div className="rounded-md border p-3">
+                  <p className="text-2xl font-semibold tabular-nums">{analytics.completedProjects}</p>
+                  <p className="text-xs text-muted-foreground">Completed</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent document activity</CardTitle>
+              <CardDescription>Latest generated PMO outputs.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {recentOutputs.length ? (
+                <div className="flex flex-col gap-3">
+                  {recentOutputs.map((output) => (
+                    <div key={output.id} className="flex min-w-0 items-center gap-3">
+                      <OfficeFileIcon fileName={output.fileName} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{output.title}</p>
+                        <p className="truncate text-xs text-muted-foreground">{output.projectName} / {dateTime.format(new Date(output.date))}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Generated outputs will appear here after the first package run.</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function ProjectsView({ runs, settings, archivedProjectIds, deletedProjectIds, onOpenWorkspace, onArchiveProject, onDeleteProject }: {
@@ -2297,6 +2961,7 @@ function ProjectsView({ runs, settings, archivedProjectIds, deletedProjectIds, o
   onArchiveProject: (project: ProjectRow) => void
   onDeleteProject: (project: ProjectRow) => void
 }) {
+  const [progressProject, setProgressProject] = useState<ProjectRow | null>(null)
   const rows = useMemo<ProjectRow[]>(() => {
     return collectProjectRows(runs, settings)
       .filter((project) => !archivedProjectIds.has(project.id) && !deletedProjectIds.has(project.id))
@@ -2333,13 +2998,16 @@ function ProjectsView({ runs, settings, archivedProjectIds, deletedProjectIds, o
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setProgressProject(row)
+                      }}
+                      aria-label={`Open ${row.name} progress details`}
+                    >
                       <CircularProgress value={progress} label={`${row.name} progress`} />
-                      <div className="min-w-28">
-                        <Progress value={progress} className="h-1.5" />
-                        <p className="mt-1 text-xs text-muted-foreground">{progress >= 100 ? "Ready" : progress > 0 ? "In progress" : "Not started"}</p>
-                      </div>
-                    </div>
+                    </button>
                   </TableCell>
                   <TableCell><Badge variant={row.status === "Completed" ? "secondary" : "outline"}>{row.status}</Badge></TableCell>
                   <TableCell>{row.documents}</TableCell>
@@ -2360,6 +3028,14 @@ function ProjectsView({ runs, settings, archivedProjectIds, deletedProjectIds, o
               ) : null}
             </TableBody>
           </Table>
+          <ProjectProgressSheet
+            open={Boolean(progressProject)}
+            onOpenChange={(open) => !open && setProgressProject(null)}
+            projectName={progressProject?.name || ""}
+            template={null}
+            progress={progressProject ? projectProgress(progressProject) : 0}
+            collaborators={progressProject?.collaborators || []}
+          />
     </div>
   )
 }
@@ -2384,7 +3060,7 @@ function openGeneratedPreview(runId: string, fileName: string) {
   window.open(url, "_blank", "noopener,noreferrer")
 }
 
-function DocumentCenterView({ runs, settings, openWorkspace }: { runs: Run[]; settings: Settings; openWorkspace: () => void }) {
+function DocumentCenterView({ runs, settings }: { runs: Run[]; settings: Settings }) {
   const [query, setQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [typeFilter, setTypeFilter] = useState("all")
@@ -2465,7 +3141,7 @@ function DocumentCenterView({ runs, settings, openWorkspace }: { runs: Run[]; se
                   <TableCell className="text-muted-foreground">{dateTime.format(new Date(row.date))}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
-                      {row.runId ? <><Button type="button" size="sm" variant="ghost" onClick={() => openGeneratedPreview(row.runId!, row.fileName)}><ExternalLinkIcon data-icon="inline-start" />Preview</Button><Button asChild size="sm" variant="ghost"><a href={fileDownloadUrl(row.runId, row.fileName)}><DownloadIcon data-icon="inline-start" />Download</a></Button></> : <Button type="button" size="sm" variant="outline" onClick={openWorkspace}>Open workspace</Button>}
+                      {row.runId ? <><Button type="button" size="sm" variant="ghost" onClick={() => openGeneratedPreview(row.runId!, row.fileName)}><ExternalLinkIcon data-icon="inline-start" />Preview</Button><Button asChild size="sm" variant="ghost"><a href={fileDownloadUrl(row.runId, row.fileName)}><DownloadIcon data-icon="inline-start" />Download</a></Button></> : <Badge variant="outline">Planned</Badge>}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -2549,7 +3225,7 @@ function SettingsView({ settings, setSettings, connections, onSave, onDisconnect
 }
 
 function Workspace() {
-  const [active, setActive] = useState("projects")
+  const [active, setActive] = useState("overview")
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("ai")
   const [workspaceOrigin, setWorkspaceOrigin] = useState<"projects" | "templates">("projects")
   const [blankTemplate, setBlankTemplate] = useState(false)
@@ -2669,22 +3345,68 @@ function Workspace() {
     const projectName = values.projectName.trim()
     const draftKey = workspaceDraftKey(projectName, generatedDocuments[3])
     const draft = loadProjectCharterDraft(draftKey)
+    const invitedPeople = splitIntakeList(values.invitePeople)
+    const businessUnits = splitIntakeList(values.businessUnit)
+    const successCriteria = splitIntakeList(values.successCriteria)
+    const assumptions = splitIntakeList(values.assumptions)
+    const constraints = splitIntakeList(values.constraints)
+    const stakeholders = [
+      values.sponsor.trim() ? { name: values.sponsor.trim(), role: "Executive sponsor", department: values.businessUnit || "Sponsoring business unit", influence: "High", interestOrImpact: "Accountable for funding, decisions, and business outcomes" } : null,
+      values.projectManager.trim() ? { name: values.projectManager.trim(), role: "Project manager", department: "PMO", influence: "High", interestOrImpact: "Owns delivery coordination, governance, and status reporting" } : null,
+      values.businessAnalyst.trim() ? { name: values.businessAnalyst.trim(), role: "Business analyst", department: values.businessUnit || "Project team", influence: "Medium", interestOrImpact: "Owns requirements, process analysis, and stakeholder alignment" } : null,
+      ...invitedPeople.map((name) => ({ name, role: "Collaborator", department: "Project team", influence: "Medium", interestOrImpact: "Invited to project workspace" })),
+    ].filter((stakeholder): stakeholder is ProjectCharterData["stakeholders"]["keyStakeholders"][number] => Boolean(stakeholder))
     const nextDraft: ProjectCharterData = {
       ...draft,
       projectBasics: {
         ...draft.projectBasics,
+        projectId: values.projectId || draft.projectBasics.projectId,
         projectName,
+        projectType: values.projectType || draft.projectBasics.projectType,
+        businessUnitsRequesting: businessUnits.length ? businessUnits : draft.projectBasics.businessUnitsRequesting,
+        buProjectLeads: values.projectManager.trim() ? [values.projectManager.trim()] : draft.projectBasics.buProjectLeads,
+        projectSponsors: values.sponsor.trim() ? [values.sponsor.trim()] : draft.projectBasics.projectSponsors,
+        assignedProjectManager: values.projectManager || draft.projectBasics.assignedProjectManager,
+        businessAnalyst: values.businessAnalyst || draft.projectBasics.businessAnalyst,
+        proposedStartDate: values.startDate || draft.projectBasics.proposedStartDate,
         proposedEndDate: values.deadline || draft.projectBasics.proposedEndDate,
+      },
+      businessCase: {
+        ...draft.businessCase,
+        projectPurpose: values.projectDescription || draft.businessCase.projectPurpose,
+        reasonForInitiation: [values.priority, values.complexity, values.methodology].filter(Boolean),
       },
       descriptionAndBenefits: {
         ...draft.descriptionAndBenefits,
         projectDescription: values.projectDescription || draft.descriptionAndBenefits.projectDescription,
+        benefitType: values.priority || draft.descriptionAndBenefits.benefitType,
+      },
+      scopeAndRequirements: {
+        ...draft.scopeAndRequirements,
+        projectScope: values.highLevelScope || draft.scopeAndRequirements.projectScope,
+        inScope: splitIntakeList(values.highLevelScope).length ? splitIntakeList(values.highLevelScope) : draft.scopeAndRequirements.inScope,
+      },
+      successCriteria: {
+        ...draft.successCriteria,
+        successCriteria: successCriteria.length ? successCriteria : draft.successCriteria.successCriteria,
+      },
+      risksAssumptionsConstraints: {
+        ...draft.risksAssumptionsConstraints,
+        risks: values.riskLevel ? [{ risk: `${values.riskLevel} delivery risk`, probability: values.riskLevel, impact: values.riskLevel, mitigationPlan: "Review during governance cadence and assign mitigation owners." }] : draft.risksAssumptionsConstraints.risks,
+        assumptions: assumptions.length ? assumptions : draft.risksAssumptionsConstraints.assumptions,
+        constraints: constraints.length ? constraints.map((constraint) => ({ constraint, type: "Project constraint", impact: "May affect scope, budget, timeline, or approval path" })) : draft.risksAssumptionsConstraints.constraints,
       },
       stakeholders: {
         ...draft.stakeholders,
-        keyStakeholders: values.invitePeople.trim()
-          ? values.invitePeople.split(/[,;\n]/).map((name) => name.trim()).filter(Boolean).map((name) => ({ name, role: "User", department: "Project team", influence: "Medium", interestOrImpact: "Invited to project workspace" }))
-          : draft.stakeholders.keyStakeholders,
+        keyStakeholders: stakeholders.length ? stakeholders : draft.stakeholders.keyStakeholders,
+        affectedBusinessUnits: businessUnits.length ? businessUnits : draft.stakeholders.affectedBusinessUnits,
+      },
+      budget: {
+        ...draft.budget,
+        budgetEstimate: values.budgetEstimate || draft.budget.budgetEstimate,
+        roughCostRange: values.budgetEstimate || draft.budget.roughCostRange,
+        budgetSource: values.budgetSource || draft.budget.budgetSource,
+        budgetNotes: [values.priority ? `Priority: ${values.priority}` : "", values.complexity ? `Complexity: ${values.complexity}` : "", values.methodology ? `Delivery method: ${values.methodology}` : "", values.governanceCadence ? `Governance cadence: ${values.governanceCadence}` : ""].filter(Boolean).join("; ") || draft.budget.budgetNotes,
       },
     }
     window.localStorage.setItem(draftKey, JSON.stringify(nextDraft))
@@ -2769,14 +3491,6 @@ function Workspace() {
     setWorkspaceTab("manual")
   }
 
-  function openProjectTemplateWorkspace(template: TemplateDocument, saved?: SavedUserTemplate) {
-    setWorkspaceOrigin("projects")
-    setBlankTemplate(false)
-    prepareTemplateDraft(template, saved, currentProjectName)
-    setWorkspaceTab("ai")
-    setActive("workspace")
-  }
-
   function openLibraryTemplateEditor(template: TemplateDocument, saved?: SavedUserTemplate) {
     setWorkspaceOrigin("templates")
     setBlankTemplate(false)
@@ -2805,11 +3519,17 @@ function Workspace() {
   const currentDraftKey = workspaceDraftKey(currentDraftScope, selectedTemplateDraftId)
   const currentAiDraftKey = workspaceAiDraftKey(currentDraftKey)
   const allProjectRows = useMemo(() => collectProjectRows(runs, settings), [runs, settings.projectName])
+  const activeProjectRows = useMemo(
+    () => allProjectRows.filter((project) => !archivedProjectIds.has(project.id) && !deletedProjectIds.has(project.id)),
+    [allProjectRows, archivedProjectIds, deletedProjectIds]
+  )
+  const visibleProjectRows = activeProjectRows
+  const dashboardRuns = useMemo(() => [...demoProjectRuns, ...runs], [runs])
   const archivedProjects = useMemo(
     () => allProjectRows.filter((project) => archivedProjectIds.has(project.id) && !deletedProjectIds.has(project.id)),
     [allProjectRows, archivedProjectIds, deletedProjectIds]
   )
-  const activeTitle = active === "projects" ? "Projects" : active === "templates" ? "Templates" : active === "create-project" ? "Create project" : active === "document-center" ? "Document Center" : active === "settings" ? "Settings" : active === "workspace" && workspaceOrigin === "templates" ? selectedTemplate.label : currentProjectName
+  const activeTitle = active === "overview" ? "Overview" : active === "projects" ? "Projects" : active === "templates" ? "Templates" : active === "create-project" ? "Create project" : active === "document-center" ? "Document Center" : active === "settings" ? "Settings" : active === "workspace" && workspaceOrigin === "templates" ? selectedTemplate.label : currentProjectName
   const breadcrumbs = active === "workspace"
     ? workspaceOrigin === "templates" ? ["Templates", selectedTemplate.label] : ["Projects", currentProjectName, selectedTemplate.label]
     : active === "project-templates" ? ["Projects", currentProjectName] : [activeTitle]
@@ -2821,12 +3541,13 @@ function Workspace() {
 
   return (
     <AppShell active={active} setActive={setActive} headerTitle={activeTitle} breadcrumbItems={breadcrumbs} onBackToProjects={() => setActive(workspaceOrigin === "templates" ? "templates" : "projects")} onBreadcrumbNavigate={navigateBreadcrumb} collaborators={projectCollaborators(currentProjectName, selectedTemplateDraftId)} projectName={workspaceOrigin === "templates" ? "Template library" : currentProjectName} templateName={selectedTemplate.label} archivedProjects={archivedProjects} onRestoreArchivedProject={restoreArchivedProject} onDeleteArchivedProject={deleteProject}>
+      {active === "overview" ? <DashboardOverviewView projects={visibleProjectRows} runs={dashboardRuns} onOpenProject={openProjectWorkspace} onCreateProject={() => setActive("create-project")} onOpenDocuments={() => setActive("document-center")} /> : null}
       {active === "projects" ? <ProjectsView runs={runs} settings={settings} archivedProjectIds={archivedProjectIds} deletedProjectIds={deletedProjectIds} onOpenWorkspace={openProjectWorkspace} onArchiveProject={archiveProject} onDeleteProject={deleteProject} /> : null}
       {active === "create-project" ? <CreateProjectPage onCreate={createNewProject} onCancel={() => setActive("projects")} /> : null}
-      {active === "project-templates" ? <ProjectTemplatesView projectName={currentProjectName} sourceFiles={workspaceSourceFiles} draftKey={currentDraftKey} onOpenTemplate={openProjectTemplateWorkspace} /> : null}
+      {active === "project-templates" ? <ProjectTemplatesView projectName={currentProjectName} sourceFiles={workspaceSourceFiles} /> : null}
       {active === "workspace" ? <WorkspaceView busy={busy} onGeneratePackage={generatePackage} onGenerateCharter={generateCharter} activeTab={workspaceTab} onTabChange={setWorkspaceTab} onEditSection={editPreviewSection} targetSection={targetSection} templateName={selectedTemplate.label} projectName={workspaceOrigin === "templates" ? "" : currentProjectName} draftKey={currentDraftKey} aiDraftKey={currentAiDraftKey} manualOnly={workspaceOrigin === "templates"} blankTemplate={blankTemplate} onSaved={workspaceOrigin === "templates" ? () => setActive("templates") : undefined} /> : null}
       {active === "templates" ? <TemplatesView onOpenTemplate={openLibraryTemplateEditor} onCreateTemplate={createBlankTemplate} /> : null}
-      {active === "document-center" ? <DocumentCenterView runs={runs} settings={settings} openWorkspace={() => setActive("project-templates")} /> : null}
+      {active === "document-center" ? <DocumentCenterView runs={runs} settings={settings} /> : null}
       {active === "settings" ? <SettingsView settings={settings} setSettings={setSettings} connections={connections} onSave={saveSettings} onDisconnect={disconnect} /> : null}
     </AppShell>
   )
