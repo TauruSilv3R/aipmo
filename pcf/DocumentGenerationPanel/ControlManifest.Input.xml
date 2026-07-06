@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control namespace="ProjAgent" constructor="DocumentGenerationPanel" version="1.0.0" display-name-key="DocumentGenerationPanel" description-key="DocumentGenerationPanel_Desc" control-type="standard">
+    <property name="projectName" display-name-key="ProjectName" description-key="ProjectName_Desc" of-type="SingleLine.Text" usage="bound" required="false" />
+    <property name="generationStatus" display-name-key="GenerationStatus" description-key="GenerationStatus_Desc" of-type="SingleLine.Text" usage="bound" required="false" />
+    <property name="lastArtifactUrl" display-name-key="LastArtifactUrl" description-key="LastArtifactUrl_Desc" of-type="SingleLine.URL" usage="bound" required="false" />
+    <property name="canGenerate" display-name-key="CanGenerate" description-key="CanGenerate_Desc" of-type="TwoOptions" usage="input" required="true" />
+    <event name="onGenerateSelected" display-name-key="GenerateSelected" description-key="GenerateSelected_Desc" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <css path="css/DocumentGenerationPanel.css" order="1" />
+      <resx path="strings/DocumentGenerationPanel.1033.resx" version="1.0.0" />
+    </resources>
+  </control>
+</manifest>

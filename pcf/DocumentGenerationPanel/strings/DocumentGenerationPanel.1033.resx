@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="DocumentGenerationPanel" xml:space="preserve">
+    <value>Document Generation Panel</value>
+  </data>
+  <data name="DocumentGenerationPanel_Desc" xml:space="preserve">
+    <value>Launches selected PMO document generation from a Power Apps canvas app.</value>
+  </data>
+  <data name="ProjectName" xml:space="preserve">
+    <value>Project Name</value>
+  </data>
+  <data name="ProjectName_Desc" xml:space="preserve">
+    <value>Name of the selected project.</value>
+  </data>
+  <data name="GenerationStatus" xml:space="preserve">
+    <value>Generation Status</value>
+  </data>
+  <data name="GenerationStatus_Desc" xml:space="preserve">
+    <value>Current document generation status.</value>
+  </data>
+  <data name="LastArtifactUrl" xml:space="preserve">
+    <value>Last Artifact URL</value>
+  </data>
+  <data name="LastArtifactUrl_Desc" xml:space="preserve">
+    <value>URL of the latest generated document.</value>
+  </data>
+  <data name="CanGenerate" xml:space="preserve">
+    <value>Can Generate</value>
+  </data>
+  <data name="CanGenerate_Desc" xml:space="preserve">
+    <value>Whether the current user can trigger document generation.</value>
+  </data>
+  <data name="GenerateSelected" xml:space="preserve">
+    <value>Generate Selected Documents</value>
+  </data>
+  <data name="GenerateSelected_Desc" xml:space="preserve">
+    <value>Raised when the user requests generation for the selected document set.</value>
+  </data>
+</root>

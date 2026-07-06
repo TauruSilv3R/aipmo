@@ -1,0 +1,13 @@
+node_modules/
+dist/
+out/
+*.log
+*.zip
+.env
+.env.local
+.data/
+server/node_modules/
+pcf/DocumentGenerationPanel/generated/
+pcf/DocumentGenerationPanel/out/
+preview/test-results/
+tmp/
